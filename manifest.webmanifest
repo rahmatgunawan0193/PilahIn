@@ -1,0 +1,17 @@
+{
+  "name": "Pemindai Sampah Laut",
+  "short_name": "Pemindai",
+  "description": "Pindai sampah laut dengan kamera ponsel atau kamera USV. Model YOLO berjalan di browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e1d28",
+  "theme_color": "#0e1d28",
+  "lang": "id",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

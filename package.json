@@ -1,0 +1,1 @@
+{"name":"marine-scanner","private":true,"type":"module","scripts":{"test":"cd tests && node test_core.mjs"}}

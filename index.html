@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1d28">
+  <meta name="description" content="Pindai sampah laut dengan kamera ponsel atau kamera USV. Model YOLO berjalan langsung di browser, tanpa server.">
+  <title>Pemindai Sampah Laut</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <h1>Pemindai sampah laut</h1>
+    <div class="chips">
+      <span id="chipModel" class="chip" data-kind="idle">Model belum dimuat</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stagecol" aria-label="Tampilan kamera">
+      <div id="stageWrap" class="stage-wrap">
+        <span id="chipSpeed" class="chip speed" hidden></span>
+        <div id="stage" class="stage">
+          <video id="video" playsinline muted></video>
+          <img id="mjpeg" alt="" crossorigin="anonymous" hidden>
+          <canvas id="overlay"></canvas>
+        </div>
+        <div id="empty" class="empty">
+          <p id="emptyText">Belum ada video. Nyalakan kamera ponsel atau pilih sumber lain di bawah.</p>
+          <button id="btnEmptyCam" class="btn primary" type="button">Nyalakan kamera</button>
+        </div>
+      </div>
+
+      <div class="readout" aria-live="polite">
+        <div class="total">
+          <span id="totalNum" class="num">0</span>
+          <span class="lbl">temuan</span>
+        </div>
+        <div id="tally" class="tally" role="list"></div>
+      </div>
+
+      <div class="actions">
+        <button id="btnScan" class="btn primary big" type="button">Mulai pindai</button>
+        <button id="btnShot" class="btn" type="button" disabled>Simpan gambar</button>
+      </div>
+      <p id="msg" class="msg" role="status" hidden></p>
+    </section>
+
+    <section class="panels" aria-label="Pengaturan dan catatan">
+      <details id="secModel" class="panel" open>
+        <summary>Model</summary>
+        <div class="panel-body">
+          <p id="modelInfo" class="note">Belum ada model. Pilih berkas <code>best.onnx</code> hasil ekspor dari <code>best.pt</code> Anda (lihat README).</p>
+          <div class="row">
+            <label class="btn file">Pilih best.onnx
+              <input id="modelIn" type="file" accept=".onnx" hidden>
+            </label>
+            <button id="btnForget" class="btn quiet" type="button" hidden>Hapus model tersimpan</button>
+          </div>
+          <label class="field">Nama kelas, satu per baris
+            <textarea id="classesTa" rows="6" spellcheck="false"></textarea>
+          </label>
+          <label class="field">Akselerasi
+            <select id="accel">
+              <option value="auto">Otomatis (WebGPU jika tersedia)</option>
+              <option value="wasm">CPU (WASM)</option>
+            </select>
+          </label>
+          <button id="btnReload" class="btn" type="button" disabled>Terapkan dan muat ulang model</button>
+        </div>
+      </details>
+
+      <details id="secSource" class="panel" open>
+        <summary>Sumber video</summary>
+        <div class="panel-body">
+          <div class="seg" role="group" aria-label="Jenis sumber">
+            <button type="button" data-mode="camera" aria-pressed="true">Kamera</button>
+            <button type="button" data-mode="file" aria-pressed="false">Berkas video</button>
+            <button type="button" data-mode="url" aria-pressed="false">Alamat stream</button>
+          </div>
+
+          <div id="srcCamera" class="src">
+            <label class="field">Kamera
+              <select id="camSel"><option value="">Kamera belakang (otomatis)</option></select>
+            </label>
+            <p class="note">Untuk kamera USV, sambungkan lewat kartu capture HDMI atau USB; kameranya muncul di daftar ini.</p>
+            <button id="btnCam" class="btn" type="button">Nyalakan kamera</button>
+          </div>
+
+          <div id="srcFile" class="src" hidden>
+            <label class="btn file">Pilih berkas video
+              <input id="fileIn" type="file" accept="video/*" hidden>
+            </label>
+            <p id="fileName" class="note">Video diputar berulang untuk uji model.</p>
+          </div>
+
+          <div id="srcUrl" class="src" hidden>
+            <label class="field">Alamat stream
+              <input id="urlIn" type="url" inputmode="url" placeholder="https://usv.local/stream.m3u8">
+            </label>
+            <label class="field">Jenis
+              <select id="urlType">
+                <option value="auto">Otomatis</option>
+                <option value="hls">HLS (.m3u8)</option>
+                <option value="mjpeg">MJPEG</option>
+                <option value="video">MP4 / WebM</option>
+              </select>
+            </label>
+            <p class="note">Server stream harus mengirim header CORS (<code>Access-Control-Allow-Origin</code>), jika tidak browser memblokir pembacaan piksel.</p>
+            <button id="btnUrl" class="btn" type="button">Hubungkan</button>
+          </div>
+        </div>
+      </details>
+
+      <details id="secDetect" class="panel">
+        <summary>Pengaturan deteksi</summary>
+        <div class="panel-body">
+          <label class="field range">
+            <span>Ambang keyakinan <output id="confOut">35%</output></span>
+            <input id="conf" type="range" min="5" max="90" step="5" value="35">
+          </label>
+          <label class="field range">
+            <span>Ambang tumpang tindih (NMS) <output id="iouOut">50%</output></span>
+            <input id="iou" type="range" min="20" max="80" step="5" value="50">
+          </label>
+          <label class="field range">
+            <span>Frame berturut-turut sebelum dicatat <output id="hitsOut">3</output></span>
+            <input id="hits" type="range" min="1" max="8" step="1" value="3">
+          </label>
+          <label class="field range">
+            <span>Abaikan bagian atas layar <output id="roiTopOut">0%</output></span>
+            <input id="roiTop" type="range" min="0" max="60" step="5" value="0">
+          </label>
+          <label class="field range">
+            <span>Abaikan bagian bawah layar <output id="roiBottomOut">0%</output></span>
+            <input id="roiBottom" type="range" min="0" max="60" step="5" value="0">
+          </label>
+          <p class="note">Naikkan nilai bawah untuk menyembunyikan badan kapal USV yang selalu terlihat di kamera, dan nilai atas untuk langit atau tepi sungai. Bagian yang diproses juga diperbesar sehingga objek kecil lebih mudah terdeteksi.</p>
+          <label class="check">
+            <input id="tiling" type="checkbox">
+            <span>Mode detail untuk objek kecil (lima kali lebih lambat)</span>
+          </label>
+          <label class="check">
+            <input id="gps" type="checkbox">
+            <span>Catat lokasi GPS tiap temuan</span>
+          </label>
+          <p id="gpsInfo" class="note" hidden></p>
+        </div>
+      </details>
+
+      <details id="secLog" class="panel" open>
+        <summary>Catatan temuan <span id="logCount" class="count">0</span></summary>
+        <div class="panel-body">
+          <div class="row">
+            <button id="btnCsv" class="btn" type="button" disabled>Unduh CSV</button>
+            <button id="btnGeo" class="btn" type="button" disabled>Unduh GeoJSON</button>
+            <button id="btnClear" class="btn quiet" type="button" disabled>Hapus catatan</button>
+          </div>
+          <ol id="log" class="log"></ol>
+          <p id="logEmpty" class="note">Temuan muncul di sini setelah pemindaian dimulai.</p>
+        </div>
+      </details>
+    </section>
+  </main>
+</div>
+
+<script src="vendor/ort/ort.all.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

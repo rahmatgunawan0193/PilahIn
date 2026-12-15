@@ -1,0 +1,3 @@
+onnxruntime-web 1.31.1
+License: MIT (lihat package.json paket npm onnxruntime-web dan https://github.com/microsoft/onnxruntime/blob/main/LICENSE)
+Copyright (c) Microsoft Corporation
